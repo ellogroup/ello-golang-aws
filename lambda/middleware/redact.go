@@ -85,6 +85,9 @@ func (r *Redactor) Sanitize(event any) any {
 		e.Body = redactBody(e.Body, r.opts)
 		return e
 	case events.SQSEvent:
+		if e.Records == nil {
+			return e
+		}
 		// Copy the records so the caller's slice is left untouched.
 		records := make([]events.SQSMessage, len(e.Records))
 		for i, record := range e.Records {

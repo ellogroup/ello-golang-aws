@@ -202,9 +202,14 @@ func TestRedactEvent(t *testing.T) {
 			want:  events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1"}}},
 		},
 		{
-			name:  "SQSEvent, no records",
+			name:  "SQSEvent, empty records left empty",
 			event: events.SQSEvent{Records: []events.SQSMessage{}},
 			want:  events.SQSEvent{Records: []events.SQSMessage{}},
+		},
+		{
+			name:  "SQSEvent, nil records left nil",
+			event: events.SQSEvent{},
+			want:  events.SQSEvent{},
 		},
 		{
 			name:  "other event type passed through unchanged",
