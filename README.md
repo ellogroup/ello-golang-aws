@@ -135,6 +135,9 @@ dedicated slice. The `Body` of each record in an `SQSEvent` is redacted as well 
 Request/response and queue message bodies routinely carry customer PII, so redaction is on unless a route is known
 not to need it.
 
+`middleware.RedactEvent` is the default sanitizer. It was previously named `RedactHTTPEvent`, which still works but is
+deprecated.
+
 The log messages, levels, and event sanitization can be customised using functional options:
 
 ```go
@@ -161,7 +164,7 @@ middleware.NewEventLogger[events.APIGatewayProxyRequest](logger,
 // A one-off closure over a known event type - TypedSanitizerFunc adapts it to Sanitizer:
 middleware.NewEventLogger[events.APIGatewayProxyRequest](logger,
     middleware.WithEventLoggerSanitizer(middleware.TypedSanitizerFunc(func(e events.APIGatewayProxyRequest) any {
-        redacted := middleware.RedactHTTPEvent(e)
+        redacted := middleware.RedactEvent(e)
         // additional custom logic...
         return redacted
     })),

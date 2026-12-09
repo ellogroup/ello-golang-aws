@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestRedactHTTPEvent(t *testing.T) {
+func TestRedactEvent(t *testing.T) {
 	type testCase struct {
 		name  string
 		event any
@@ -214,25 +214,26 @@ func TestRedactHTTPEvent(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equalf(t, tt.want, RedactHTTPEvent(tt.event), "RedactHTTPEvent(%v)", tt.event)
+			assert.Equalf(t, tt.want, RedactEvent(tt.event), "RedactEvent(%v)", tt.event)
+			assert.Equalf(t, tt.want, RedactHTTPEvent(tt.event), "RedactHTTPEvent(%v) should match RedactEvent", tt.event)
 		})
 	}
 }
 
-func TestRedactHTTPEvent_doesNotMutateOriginal(t *testing.T) {
+func TestRedactEvent_doesNotMutateOriginal(t *testing.T) {
 	original := events.APIGatewayProxyRequest{
 		Headers: map[string]string{"Authorization": "Bearer secret"},
 	}
 
-	RedactHTTPEvent(original)
+	RedactEvent(original)
 
 	assert.Equal(t, "Bearer secret", original.Headers["Authorization"])
 }
 
-func TestRedactHTTPEvent_doesNotMutateOriginalSQSEvent(t *testing.T) {
+func TestRedactEvent_doesNotMutateOriginalSQSEvent(t *testing.T) {
 	original := events.SQSEvent{Records: []events.SQSMessage{{Body: `{"email":"jane@example.com"}`}}}
 
-	RedactHTTPEvent(original)
+	RedactEvent(original)
 
 	assert.Equal(t, `{"email":"jane@example.com"}`, original.Records[0].Body)
 }
@@ -258,8 +259,8 @@ func TestNewRedactor_Sanitize(t *testing.T) {
 		Body:    `{"status":"ok"}`,
 	}
 
-	t.Run("default options match RedactHTTPEvent", func(t *testing.T) {
-		assert.Equal(t, RedactHTTPEvent(event), NewRedactor().Sanitize(event))
+	t.Run("default options match RedactEvent", func(t *testing.T) {
+		assert.Equal(t, RedactEvent(event), NewRedactor().Sanitize(event))
 	})
 
 	t.Run("WithBodyNotRedacted preserves body", func(t *testing.T) {

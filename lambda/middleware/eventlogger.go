@@ -92,8 +92,8 @@ func TypedSanitizerFunc[E any](fn func(E) any) Sanitizer {
 }
 
 // WithEventLoggerSanitizer sets a Sanitizer to transform the event before it is logged. When
-// provided, it replaces the default built-in HTTP header and body redaction. To compose both,
-// call RedactHTTPEvent (default options) or NewRedactor (non-default options, e.g.
+// provided, it replaces the default built-in redaction (see RedactEvent). To compose both,
+// call RedactEvent (default options) or NewRedactor (non-default options, e.g.
 // WithBodyNotRedacted) from inside your own Sanitizer implementation.
 //
 // Pass a *Redactor directly for the built-in redaction behaviour with custom options, a
@@ -109,7 +109,7 @@ func sanitizeEvent(opts *eventLoggerOptions, event any) any {
 	if opts.sanitizer != nil {
 		return opts.sanitizer.Sanitize(event)
 	}
-	return RedactHTTPEvent(event)
+	return RedactEvent(event)
 }
 
 type eventLoggerNoResponse[E any] struct {

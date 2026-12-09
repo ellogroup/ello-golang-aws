@@ -97,20 +97,28 @@ func (r *Redactor) Sanitize(event any) any {
 }
 
 // defaultRedactor applies default options only (redact headers and body). Shared by
-// RedactHTTPEvent so the common case doesn't allocate a new Redactor per call.
+// RedactEvent so the common case doesn't allocate a new Redactor per call.
 var defaultRedactor = NewRedactor()
 
-// RedactHTTPEvent returns a sanitized copy of known HTTP Lambda event types with sensitive
-// headers (Authorization, Cookie, X-Api-Key) and the request Body replaced with [REDACTED].
-// The message Body of each record in an SQS event is replaced with [REDACTED] too. Other event
-// types are returned unchanged. It can be called inside a
-// WithEventLoggerSanitizer function to compose built-in redaction with custom logic.
+// RedactEvent returns a sanitized copy of known Lambda event types with sensitive data replaced
+// with [REDACTED]: for HTTP event types the sensitive headers (Authorization, Cookie, X-Api-Key)
+// and the request Body, and for SQS events the message Body of each record. Other event types
+// are returned unchanged. It is the default sanitizer of the event logger, and can be called
+// inside a WithEventLoggerSanitizer function to compose built-in redaction with custom logic.
 //
 // This always applies default options. For non-default behaviour (e.g. WithBodyNotRedacted),
 // construct a Redactor with NewRedactor instead - options are applied once at construction,
 // not on every event.
-func RedactHTTPEvent(event any) any {
+func RedactEvent(event any) any {
 	return defaultRedactor.Sanitize(event)
+}
+
+// RedactHTTPEvent is the original name of RedactEvent and behaves identically, so it also
+// redacts SQS events.
+//
+// Deprecated: use RedactEvent.
+func RedactHTTPEvent(event any) any {
+	return RedactEvent(event)
 }
 
 func redactBody(body string, o redactOptions) string {
