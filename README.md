@@ -135,7 +135,7 @@ dedicated slice. The `Body` of each record in an `SQSEvent` is redacted as well 
 Request/response and queue message bodies routinely carry customer PII, so redaction is on unless a route is known
 not to need it.
 
-`middleware.RedactEvent` is the default sanitizer. It was previously named `RedactHTTPEvent`, which still works but is
+`middleware.RedactEvent` is the default sanitiser. `RedactHTTPEvent` is the same function under its previous name and is
 deprecated.
 
 The log messages, levels, and event sanitization can be customised using functional options:
