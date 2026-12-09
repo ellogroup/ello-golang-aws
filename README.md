@@ -131,7 +131,8 @@ By default, sensitive HTTP headers (`Authorization`, `Cookie`, `X-Api-Key`) and 
 redacted in the event start log record for the following event types: `APIGatewayProxyRequest`,
 `APIGatewayV2HTTPRequest`, `ALBTargetGroupRequest`, `LambdaFunctionURLRequest`, and
 `APIGatewayWebsocketProxyRequest`. The `Cookies` field is also redacted for event types that carry it as a
-dedicated slice. Request/response bodies routinely carry customer PII, so redaction is on unless a route is known
+dedicated slice. The `Body` of each record in an `SQSEvent` is redacted as well (message attributes are kept).
+Request/response and queue message bodies routinely carry customer PII, so redaction is on unless a route is known
 not to need it.
 
 The log messages, levels, and event sanitization can be customised using functional options:

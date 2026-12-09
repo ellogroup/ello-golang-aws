@@ -340,6 +340,34 @@ func Test_eventLoggerNoResponse_Wrap_redactsHTTPEventByDefault(t *testing.T) {
 	mHandler.AssertExpectations(t)
 }
 
+func Test_eventLoggerNoResponse_Wrap_redactsSQSEventBodiesByDefault(t *testing.T) {
+	now := time.Date(2025, 1, 2, 3, 4, 5, 6, time.UTC)
+	event := events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1", Body: `{"email":"jane@example.com"}`}}}
+	wantLogged := events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1", Body: redactedValue}}}
+
+	mHandler := new(mockSlogHandler)
+	mHandler.On("Enabled", mock.Anything, mock.Anything).Return(true)
+	mHandler.On("Handle", mock.Anything, mock.MatchedBy(matchRecord(
+		defaultEventStartedMsg, slog.LevelInfo, []slog.Attr{slog.Any("event", wantLogged)},
+	))).Return(nil)
+	mHandler.On("Handle", mock.Anything, mock.MatchedBy(matchRecord(
+		defaultEventCompletedMsg, slog.LevelInfo, []slog.Attr{slog.Duration("duration", time.Duration(0))},
+	))).Return(nil)
+
+	sut := &eventLoggerNoResponse[events.SQSEvent]{
+		clock:  clock.NewFixed(now),
+		logger: slog.New(mHandler),
+		opts:   &defaultEventLoggerOptions,
+	}
+	fn := sut.Wrap(func(_ context.Context, e events.SQSEvent) error {
+		assert.Equal(t, event, e, "original event must not be modified")
+		return nil
+	})
+	_ = fn(context.Background(), event)
+
+	mHandler.AssertExpectations(t)
+}
+
 func Test_eventLoggerWithResponse_Wrap_redactsHTTPEventByDefault(t *testing.T) {
 	now := time.Date(2025, 1, 2, 3, 4, 5, 6, time.UTC)
 	event := events.APIGatewayProxyRequest{

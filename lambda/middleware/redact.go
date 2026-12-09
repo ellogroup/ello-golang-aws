@@ -31,7 +31,7 @@ func WithBodyNotRedacted() RedactOption {
 }
 
 // Redactor redacts sensitive headers and (by default) the request body from known HTTP Lambda
-// event types. Construct one with NewRedactor when you need non-default options - options are
+// event types, and the message body from SQS events. Construct one with NewRedactor when you need non-default options - options are
 // applied once at construction, not re-processed on every call to Sanitize. Implements Sanitizer,
 // so a *Redactor can be passed directly to WithEventLoggerSanitizer.
 type Redactor struct {
@@ -49,7 +49,9 @@ func NewRedactor(opts ...RedactOption) *Redactor {
 
 // Sanitize returns a sanitized copy of known HTTP Lambda event types with sensitive headers
 // (Authorization, Cookie, X-Api-Key) and (unless configured otherwise) the request Body replaced
-// with [REDACTED]. Non-HTTP event types are returned unchanged.
+// with [REDACTED]. For SQS events the Body of each record is replaced with [REDACTED] (unless
+// configured otherwise); message attributes are left as they are. Other event types are returned
+// unchanged.
 func (r *Redactor) Sanitize(event any) any {
 	switch e := event.(type) {
 	case events.APIGatewayProxyRequest:
@@ -81,6 +83,15 @@ func (r *Redactor) Sanitize(event any) any {
 		e.MultiValueHeaders = redactMultiValueHeaders(e.MultiValueHeaders)
 		e.Body = redactBody(e.Body, r.opts)
 		return e
+	case events.SQSEvent:
+		// Copy the records so the caller's slice is left untouched
+		records := make([]events.SQSMessage, len(e.Records))
+		for i, record := range e.Records {
+			record.Body = redactBody(record.Body, r.opts)
+			records[i] = record
+		}
+		e.Records = records
+		return e
 	}
 	return event
 }
@@ -91,7 +102,8 @@ var defaultRedactor = NewRedactor()
 
 // RedactHTTPEvent returns a sanitized copy of known HTTP Lambda event types with sensitive
 // headers (Authorization, Cookie, X-Api-Key) and the request Body replaced with [REDACTED].
-// Non-HTTP event types are returned unchanged. It can be called inside a
+// The message Body of each record in an SQS event is replaced with [REDACTED] too. Other event
+// types are returned unchanged. It can be called inside a
 // WithEventLoggerSanitizer function to compose built-in redaction with custom logic.
 //
 // This always applies default options. For non-default behaviour (e.g. WithBodyNotRedacted),
