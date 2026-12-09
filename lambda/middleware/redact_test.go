@@ -182,7 +182,7 @@ func TestRedactEvent(t *testing.T) {
 					MessageId:         "m-1",
 					Body:              `{"email":"jane@example.com"}`,
 					Attributes:        map[string]string{"SentTimestamp": "1"},
-					MessageAttributes: map[string]events.SQSMessageAttribute{"batchId": {StringValue: strPtr("b-1")}},
+					MessageAttributes: map[string]events.SQSMessageAttribute{"batchId": {StringValue: new("b-1")}},
 				},
 				{MessageId: "m-2", Body: `{"email":"john@example.com"}`},
 			}},
@@ -191,7 +191,7 @@ func TestRedactEvent(t *testing.T) {
 					MessageId:         "m-1",
 					Body:              redactedValue,
 					Attributes:        map[string]string{"SentTimestamp": "1"},
-					MessageAttributes: map[string]events.SQSMessageAttribute{"batchId": {StringValue: strPtr("b-1")}},
+					MessageAttributes: map[string]events.SQSMessageAttribute{"batchId": {StringValue: new("b-1")}},
 				},
 				{MessageId: "m-2", Body: redactedValue},
 			}},
@@ -250,8 +250,6 @@ func TestNewRedactor_Sanitize_SQSEvent(t *testing.T) {
 		assert.Equal(t, event, NewRedactor(WithBodyNotRedacted()).Sanitize(event))
 	})
 }
-
-func strPtr(s string) *string { return &s }
 
 func TestNewRedactor_Sanitize(t *testing.T) {
 	event := events.APIGatewayProxyRequest{
