@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestRedactHTTPEvent(t *testing.T) {
+func TestRedactEvent(t *testing.T) {
 	type testCase struct {
 		name  string
 		event any
@@ -176,26 +176,84 @@ func TestRedactHTTPEvent(t *testing.T) {
 			},
 		},
 		{
-			name:  "non-HTTP event type passed through unchanged",
-			event: events.SQSEvent{Records: []events.SQSMessage{{MessageId: "123"}}},
-			want:  events.SQSEvent{Records: []events.SQSMessage{{MessageId: "123"}}},
+			name: "SQSEvent, record bodies redacted, other fields and attributes preserved",
+			event: events.SQSEvent{Records: []events.SQSMessage{
+				{
+					MessageId:         "m-1",
+					Body:              `{"email":"jane@example.com"}`,
+					Attributes:        map[string]string{"SentTimestamp": "1"},
+					MessageAttributes: map[string]events.SQSMessageAttribute{"batchId": {StringValue: new("b-1")}},
+				},
+				{MessageId: "m-2", Body: `{"email":"john@example.com"}`},
+			}},
+			want: events.SQSEvent{Records: []events.SQSMessage{
+				{
+					MessageId:         "m-1",
+					Body:              redactedValue,
+					Attributes:        map[string]string{"SentTimestamp": "1"},
+					MessageAttributes: map[string]events.SQSMessageAttribute{"batchId": {StringValue: new("b-1")}},
+				},
+				{MessageId: "m-2", Body: redactedValue},
+			}},
+		},
+		{
+			name:  "SQSEvent, empty body left empty",
+			event: events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1"}}},
+			want:  events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1"}}},
+		},
+		{
+			name:  "SQSEvent, empty records left empty",
+			event: events.SQSEvent{Records: []events.SQSMessage{}},
+			want:  events.SQSEvent{Records: []events.SQSMessage{}},
+		},
+		{
+			name:  "SQSEvent, nil records left nil",
+			event: events.SQSEvent{},
+			want:  events.SQSEvent{},
+		},
+		{
+			name:  "other event type passed through unchanged",
+			event: events.S3Event{Records: []events.S3EventRecord{{EventName: "ObjectCreated:Put"}}},
+			want:  events.S3Event{Records: []events.S3EventRecord{{EventName: "ObjectCreated:Put"}}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equalf(t, tt.want, RedactHTTPEvent(tt.event), "RedactHTTPEvent(%v)", tt.event)
+			assert.Equalf(t, tt.want, RedactEvent(tt.event), "RedactEvent(%v)", tt.event)
+			assert.Equalf(t, tt.want, RedactHTTPEvent(tt.event), "RedactHTTPEvent(%v) should match RedactEvent", tt.event)
 		})
 	}
 }
 
-func TestRedactHTTPEvent_doesNotMutateOriginal(t *testing.T) {
+func TestRedactEvent_doesNotMutateOriginal(t *testing.T) {
 	original := events.APIGatewayProxyRequest{
 		Headers: map[string]string{"Authorization": "Bearer secret"},
 	}
 
-	RedactHTTPEvent(original)
+	RedactEvent(original)
 
 	assert.Equal(t, "Bearer secret", original.Headers["Authorization"])
+}
+
+func TestRedactEvent_doesNotMutateOriginalSQSEvent(t *testing.T) {
+	original := events.SQSEvent{Records: []events.SQSMessage{{Body: `{"email":"jane@example.com"}`}}}
+
+	RedactEvent(original)
+
+	assert.Equal(t, `{"email":"jane@example.com"}`, original.Records[0].Body)
+}
+
+func TestNewRedactor_Sanitize_SQSEvent(t *testing.T) {
+	event := events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1", Body: `{"status":"ok"}`}}}
+
+	t.Run("default options redact the body", func(t *testing.T) {
+		want := events.SQSEvent{Records: []events.SQSMessage{{MessageId: "m-1", Body: redactedValue}}}
+		assert.Equal(t, want, NewRedactor().Sanitize(event))
+	})
+
+	t.Run("WithBodyNotRedacted preserves the body", func(t *testing.T) {
+		assert.Equal(t, event, NewRedactor(WithBodyNotRedacted()).Sanitize(event))
+	})
 }
 
 func TestNewRedactor_Sanitize(t *testing.T) {
@@ -204,8 +262,8 @@ func TestNewRedactor_Sanitize(t *testing.T) {
 		Body:    `{"status":"ok"}`,
 	}
 
-	t.Run("default options match RedactHTTPEvent", func(t *testing.T) {
-		assert.Equal(t, RedactHTTPEvent(event), NewRedactor().Sanitize(event))
+	t.Run("default options match RedactEvent", func(t *testing.T) {
+		assert.Equal(t, RedactEvent(event), NewRedactor().Sanitize(event))
 	})
 
 	t.Run("WithBodyNotRedacted preserves body", func(t *testing.T) {

@@ -2,6 +2,7 @@ package lambda
 
 import (
 	"context"
+	"slices"
 
 	"github.com/aws/aws-lambda-go/lambda"
 
@@ -25,8 +26,8 @@ func Start[E any](handler Handler[E], middlewares []middleware.NoResponse[E], si
 
 func wrappedHandlerFn[E any](handler Handler[E], middlewares ...middleware.NoResponse[E]) func(context.Context, E) error {
 	handlerFn := handler.Handle
-	for i := len(middlewares) - 1; i >= 0; i-- {
-		handlerFn = middlewares[i].Wrap(handlerFn)
+	for _, m := range slices.Backward(middlewares) {
+		handlerFn = m.Wrap(handlerFn)
 	}
 	return handlerFn
 }
@@ -49,8 +50,8 @@ func StartWithResponse[E, R any](handler HandlerWithResponse[E, R], middlewares 
 
 func wrappedHandlerWithResponseFn[E, R any](handler HandlerWithResponse[E, R], middlewares ...middleware.WithResponse[E, R]) func(context.Context, E) (R, error) {
 	handlerFn := handler.Handle
-	for i := len(middlewares) - 1; i >= 0; i-- {
-		handlerFn = middlewares[i].Wrap(handlerFn)
+	for _, m := range slices.Backward(middlewares) {
+		handlerFn = m.Wrap(handlerFn)
 	}
 	return handlerFn
 }

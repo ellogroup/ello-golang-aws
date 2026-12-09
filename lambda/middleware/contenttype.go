@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"mime"
+	"slices"
 	"strings"
 
 	"github.com/aws/aws-lambda-go/events"
@@ -77,12 +78,7 @@ func (m contentType) isAllowed(value string) bool {
 	if err != nil {
 		return false
 	}
-	for _, a := range m.allowed {
-		if mediaType == a {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(m.allowed, mediaType)
 }
 
 // headerValue returns the first value of the named header, matching its name case-insensitively. API Gateway passes
