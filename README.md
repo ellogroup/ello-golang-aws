@@ -198,10 +198,10 @@ middleware.NewContentType("application/json",
 
 ### Response Headers
 
-The response headers middleware sets the given headers on every API Gateway v1 response, replacing any value the handler
-set for the same header. Header names are matched case-insensitively.
+The response headers middleware adds the given headers to every API Gateway v1 response. A header the handler has already
+set is left as it is, so a handler can override any of them. Header names are matched case-insensitively.
 
-`NewSecurityHeaders` is the same middleware with the security headers for a JSON API already set:
+`NewSecurityResponseHeaders` is the same middleware with the security headers for a JSON API already set:
 
 | Header | Value |
 | --- | --- |
@@ -213,7 +213,7 @@ set for the same header. Header names are matched case-insensitively.
 
 ```go
 // Put it before the middleware whose responses it should cover
-middlewares := append(middleware.APIGatewayV1{middleware.NewSecurityHeaders()}, middleware.CommonAPIGatewayV1(logger)...)
+middlewares := append(middleware.APIGatewayV1{middleware.NewSecurityResponseHeaders()}, middleware.CommonAPIGatewayV1(logger)...)
 
 // Or set your own headers:
 middleware.NewResponseHeaders(map[string]string{"Cache-Control": "max-age=300"})

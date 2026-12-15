@@ -34,23 +34,23 @@ func TestResponseHeaders_Wrap(t *testing.T) {
 			wantErr: assert.NoError,
 		},
 		{
-			name:    "handler set the same header in another case, replaced",
+			name:    "handler set the same header in another case, handler's value kept",
 			headers: map[string]string{"Cache-Control": "no-store"},
 			resp:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{"cache-control": "max-age=300", "x-request-id": "id"}},
-			want:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{"Cache-Control": "no-store", "x-request-id": "id"}},
+			want:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{"cache-control": "max-age=300", "x-request-id": "id"}},
 			wantErr: assert.NoError,
 		},
 		{
-			name:    "handler set the same header in multi-value headers, replaced",
+			name:    "handler set the same header in multi-value headers, handler's value kept",
 			headers: map[string]string{"Cache-Control": "no-store"},
 			resp:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, MultiValueHeaders: map[string][]string{"cache-control": {"max-age=300"}, "Set-Cookie": {"a=1", "b=2"}}},
-			want:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{"Cache-Control": "no-store"}, MultiValueHeaders: map[string][]string{"Set-Cookie": {"a=1", "b=2"}}},
+			want:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{}, MultiValueHeaders: map[string][]string{"cache-control": {"max-age=300"}, "Set-Cookie": {"a=1", "b=2"}}},
 			wantErr: assert.NoError,
 		},
 		{
 			name:    "configured in lower case, canonical name sent",
 			headers: map[string]string{"cache-control": "no-store"},
-			resp:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{"Cache-Control": "max-age=300"}},
+			resp:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK},
 			want:    events.APIGatewayProxyResponse{StatusCode: http.StatusOK, Headers: map[string]string{"Cache-Control": "no-store"}},
 			wantErr: assert.NoError,
 		},
@@ -76,26 +76,42 @@ func TestResponseHeaders_Wrap(t *testing.T) {
 	}
 }
 
-func TestResponseHeaders_Wrap_DoesNotChangeTheHandlersMaps(t *testing.T) {
-	headers := map[string]string{"cache-control": "max-age=300"}
-	multiValueHeaders := map[string][]string{"cache-control": {"max-age=300"}}
+func TestResponseHeaders_Wrap_DoesNotChangeTheHandlersMap(t *testing.T) {
+	headers := map[string]string{"Content-Type": "application/json"}
 	next := func(context.Context, events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
-		return events.APIGatewayProxyResponse{Headers: headers, MultiValueHeaders: multiValueHeaders}, nil
+		return events.APIGatewayProxyResponse{Headers: headers}, nil
 	}
 
 	_, err := NewResponseHeaders(map[string]string{"Cache-Control": "no-store"}).Wrap(next)(context.Background(), events.APIGatewayProxyRequest{})
 
 	assert.NoError(t, err)
-	assert.Equal(t, map[string]string{"cache-control": "max-age=300"}, headers)
-	assert.Equal(t, map[string][]string{"cache-control": {"max-age=300"}}, multiValueHeaders)
+	assert.Equal(t, map[string]string{"Content-Type": "application/json"}, headers)
 }
 
-func TestNewSecurityHeaders(t *testing.T) {
+func TestResponseHeaders_Wrap_KeepsHeadersBetweenRequests(t *testing.T) {
+	responses := []events.APIGatewayProxyResponse{{Headers: map[string]string{"Cache-Control": "max-age=300"}}, {}}
+	next := func(context.Context, events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
+		resp := responses[0]
+		responses = responses[1:]
+		return resp, nil
+	}
+	handle := NewResponseHeaders(map[string]string{"Cache-Control": "no-store"}).Wrap(next)
+
+	first, err := handle(context.Background(), events.APIGatewayProxyRequest{})
+	assert.NoError(t, err)
+	second, err := handle(context.Background(), events.APIGatewayProxyRequest{})
+	assert.NoError(t, err)
+
+	assert.Equal(t, map[string]string{"Cache-Control": "max-age=300"}, first.Headers)
+	assert.Equal(t, map[string]string{"Cache-Control": "no-store"}, second.Headers)
+}
+
+func TestNewSecurityResponseHeaders(t *testing.T) {
 	next := func(context.Context, events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
 		return events.APIGatewayProxyResponse{StatusCode: http.StatusOK}, nil
 	}
 
-	got, err := NewSecurityHeaders().Wrap(next)(context.Background(), events.APIGatewayProxyRequest{})
+	got, err := NewSecurityResponseHeaders().Wrap(next)(context.Background(), events.APIGatewayProxyRequest{})
 
 	assert.NoError(t, err)
 	assert.Equal(t, map[string]string{

@@ -9,12 +9,13 @@ import (
 )
 
 type responseHeaders struct {
-	// headers is keyed by canonical header name
+	// headers is keyed by canonical header name.
 	headers map[string]string
 }
 
-// NewResponseHeaders returns API Gateway v1 middleware that sets the given headers on every response. A value the
-// handler set for one of these headers is replaced. Header names are matched case-insensitively.
+// NewResponseHeaders returns API Gateway v1 middleware that adds the given headers to every response. A header the
+// handler has already set is left as it is. Header names are matched case-insensitively, so the names in headers must be
+// unique ignoring case.
 func NewResponseHeaders(headers map[string]string) WithResponse[events.APIGatewayProxyRequest, events.APIGatewayProxyResponse] {
 	m := &responseHeaders{headers: make(map[string]string, len(headers))}
 	for name, value := range headers {
@@ -23,9 +24,9 @@ func NewResponseHeaders(headers map[string]string) WithResponse[events.APIGatewa
 	return m
 }
 
-// NewSecurityHeaders returns NewResponseHeaders with the security headers for a JSON API: the response can't be
+// NewSecurityResponseHeaders returns NewResponseHeaders with the security headers for a JSON API: the response can't be
 // cached, framed, sniffed as another content type or load any content.
-func NewSecurityHeaders() WithResponse[events.APIGatewayProxyRequest, events.APIGatewayProxyResponse] {
+func NewSecurityResponseHeaders() WithResponse[events.APIGatewayProxyRequest, events.APIGatewayProxyResponse] {
 	return NewResponseHeaders(map[string]string{
 		"Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 		"Referrer-Policy":         "no-referrer",
@@ -39,31 +40,21 @@ func (m responseHeaders) Wrap(next func(context.Context, events.APIGatewayProxyR
 	return func(ctx context.Context, event events.APIGatewayProxyRequest) (events.APIGatewayProxyResponse, error) {
 		resp, err := next(ctx, event)
 
-		// Build new maps, as the handler may share its own between requests
-		headers := make(map[string]string, len(resp.Headers)+len(m.headers))
-		for name, value := range resp.Headers {
-			if !m.sets(name) {
-				headers[name] = value
-			}
+		// Keep only the headers the handler hasn't set.
+		missing := maps.Clone(m.headers)
+		for name := range resp.Headers {
+			delete(missing, http.CanonicalHeaderKey(name))
 		}
-		maps.Copy(headers, m.headers)
-		resp.Headers = headers
+		for name := range resp.MultiValueHeaders {
+			delete(missing, http.CanonicalHeaderKey(name))
+		}
 
-		if resp.MultiValueHeaders != nil {
-			multiValueHeaders := make(map[string][]string, len(resp.MultiValueHeaders))
-			for name, values := range resp.MultiValueHeaders {
-				if !m.sets(name) {
-					multiValueHeaders[name] = values
-				}
-			}
-			resp.MultiValueHeaders = multiValueHeaders
-		}
+		// Build a new map, as the handler may share its own between requests.
+		headers := make(map[string]string, len(resp.Headers)+len(missing))
+		maps.Copy(headers, resp.Headers)
+		maps.Copy(headers, missing)
+		resp.Headers = headers
 
 		return resp, err
 	}
-}
-
-func (m responseHeaders) sets(name string) bool {
-	_, ok := m.headers[http.CanonicalHeaderKey(name)]
-	return ok
 }
