@@ -24,8 +24,8 @@ func NewResponseHeaders(headers map[string]string) WithResponse[events.APIGatewa
 	return m
 }
 
-// NewSecurityResponseHeaders returns NewResponseHeaders with the security headers for a JSON API: the response can't be
-// cached, framed, sniffed as another content type or load any content.
+// NewSecurityResponseHeaders returns NewResponseHeaders with the security headers for a JSON API: by default the response
+// can't be cached, framed, sniffed as another content type or load any content.
 func NewSecurityResponseHeaders() WithResponse[events.APIGatewayProxyRequest, events.APIGatewayProxyResponse] {
 	return NewResponseHeaders(map[string]string{
 		"Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
