@@ -196,6 +196,32 @@ middleware.NewContentType("application/json",
 )
 ```
 
+### Response Headers
+
+The response headers middleware adds the given headers to every API Gateway v1 response. A header the handler has already
+set is left as it is, so a handler can override any of them. Header names are matched case-insensitively.
+
+`NewSecurityResponseHeaders` is the same middleware with the security headers for a JSON API already set:
+
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `default-src 'none'; frame-ancestors 'none'` |
+| `Referrer-Policy` | `no-referrer` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Cache-Control` | `no-store` |
+
+```go
+// Put it before the middleware whose responses it should cover
+middlewares := append(middleware.APIGatewayV1{middleware.NewSecurityResponseHeaders()}, middleware.CommonAPIGatewayV1(logger)...)
+
+// Or set your own headers:
+middleware.NewResponseHeaders(map[string]string{"Cache-Control": "max-age=300"})
+```
+
+Responses API Gateway returns itself (e.g. a 401 from an authorizer) never reach the Lambda, so they need the same
+headers in the API Gateway configuration.
+
 ### Common
 
 There are a selection of common middleware creators for different AWS events.
